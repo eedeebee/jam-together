@@ -59,7 +59,14 @@ export class Party extends DurableObject {
 export default {
  async fetch(request,env){
   const path=new URL(request.url).pathname;
-  if(!path.startsWith('/api/'))return env.ASSETS.fetch(request);
+  if(!path.startsWith('/api/')){
+   // The invite shell must always match the current release, including in-app browsers.
+   const asset=await env.ASSETS.fetch(request);
+   const headers=new Headers(asset.headers);
+   headers.set('Cache-Control','no-store, max-age=0');
+   headers.set('X-Jam-Release','3');
+   return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers});
+  }
   if(!env.PARTY_CODE||request.headers.get('x-party-code')!==env.PARTY_CODE)return respond({error:'Enter the party access code.'},401);
   if(!['GET','POST'].includes(request.method))return respond({error:'Not found'},404);
   const stub=env.PARTIES.getByName(eventDetails(env).id);

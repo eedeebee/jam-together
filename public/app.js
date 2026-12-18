@@ -1,8 +1,13 @@
 const $=s=>document.querySelector(s),root=$('#content'),status=$('#status');
 const guestToken=localStorage.getItem('jam.guest')||crypto.randomUUID();localStorage.setItem('jam.guest',guestToken);
 const guestId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(guestToken))),x=>x.toString(16).padStart(2,'0')).join('');
-const invite=new URLSearchParams(location.hash.slice(1)).get('invite');
-if(invite){sessionStorage.setItem('jam.code',invite);history.replaceState(null,'',location.pathname+location.search);}
+const inviteUrl=new URL(location.href);
+const invite=new URLSearchParams(inviteUrl.hash.slice(1)).get('invite')||inviteUrl.searchParams.get('invite');
+if(invite){
+ sessionStorage.setItem('jam.code',invite);
+ inviteUrl.searchParams.delete('invite');inviteUrl.hash='';
+ history.replaceState(null,'',inviteUrl.pathname+inviteUrl.search);
+}
 let code=sessionStorage.getItem('jam.code')||'',state=null,tab='Songs',busy=false,assistantResult=null;
 let editingCopy=false,copyAdmin="",copyVersion=0,copyOriginal={};
 let galleryLoaded=false,galleryUrls=[];
@@ -99,8 +104,8 @@ $('#share-invite').onclick=()=>{
  if(!code||!state||editingCopy)return;
  const url=new URL(location.pathname,location.origin);
  // Fresh preview URL for messengers that cached the previous page title.
- url.searchParams.set('preview','2');
- url.hash=new URLSearchParams({invite:code}).toString();
+ url.searchParams.set('preview','3');
+ url.searchParams.set('invite',code);
  $('#share-url').value=url.href;
  $('#share-native').hidden=typeof navigator.share!=='function';
  $('#share-status').textContent='';
