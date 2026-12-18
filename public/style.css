@@ -96,3 +96,6 @@ nav{display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;padding:4px 0 8px;scrol
 #share-status{min-height:1.2em;margin-bottom:0;font-weight:650}
 #share-native[hidden]{display:none}
 .editing-copy #share-invite{pointer-events:none;opacity:.65}
+
+.event-actions{flex-wrap:wrap}
+@media(max-width:650px){.event-actions{justify-content:flex-start}}
