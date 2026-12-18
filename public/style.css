@@ -70,3 +70,18 @@ nav{display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;padding:4px 0 8px;scrol
 .gallery-slide{margin:0;flex:0 0 min(76%,420px);height:250px;scroll-snap-align:start;border-radius:12px;overflow:hidden;background:#251245;display:grid;place-items:center;min-width:0}
 .gallery-slide img{width:100%;height:100%;min-width:0;min-height:0;display:block;object-fit:contain}.gallery-panel #gallery-count{font-size:12px;margin:2px 0 12px}.gallery-panel details{border-top:1px solid var(--line);padding-top:10px;font-size:12px;color:var(--muted)}.gallery-panel summary{cursor:pointer}.gallery-panel details form{margin-top:12px}.theme-fillmore .gallery-panel{border-color:#e9b7ce}.theme-fillmore .gallery-slide:nth-child(3n+2){background:#432270}.theme-fillmore .gallery-slide:nth-child(3n){background:#184f50}
 @media(max-width:650px){.gallery-slide{flex-basis:86%;height:210px}.gallery-heading h2{font-size:24px}.gallery-controls button{padding:6px 9px}}
+
+/* Host-only in-place invitation editing. */
+.event-meta span:not([hidden]) ~ span:not([hidden])::before {content:" · ";white-space:pre}
+#event-hosts.has-hosts::before {content:"Hosted by "}
+#copy-open {font-size:.8rem;margin:.5rem 0}
+#copy-dialog {width:min(92vw,420px);border:2px solid #edab60;border-radius:16px;padding:24px;background:#fff8eb;color:#251b39}
+#copy-dialog::backdrop {background:#21152caa}
+#copy-toolbar {position:fixed;inset:auto 14px 14px;z-index:1000;max-width:620px;margin:auto;padding:14px 18px;background:#fff8eb;color:#251b39;border:2px solid #a54d67;border-radius:12px;box-shadow:0 4px 24px #0005}
+#copy-toolbar:not([hidden]) {display:grid;gap:6px}
+.editing-copy [contenteditable] {outline:2px dashed #e89b43;outline-offset:4px;border-radius:3px;cursor:text;min-width:1em;min-height:1em}
+.editing-copy [contenteditable]:focus {outline:3px solid #edab60}
+.editing-copy [contenteditable]:empty::after {content:attr(data-placeholder);opacity:.6;font-size: .8em}
+.editing-copy #content,.editing-copy #tabs,.editing-copy .invite-actions,.editing-copy #logout {pointer-events:none;opacity:.65}
+.editing-copy #event-hosts::before {content:none}
+.editing-copy {padding-bottom:150px}

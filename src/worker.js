@@ -3,7 +3,7 @@ import { handleApi, respond } from './api.js';
 import { schema } from './schema.js';
 import { partyStore } from './party-store.js';
 import {runAssistant} from './assistant.js';
-import {eventDetails} from './event.js';
+import {eventDetails,validateCopy} from './event.js';
 import {photoMime,MAX_PHOTO_BYTES,MAX_PHOTOS} from './gallery.js';
 
 export class Party extends DurableObject {
@@ -34,9 +34,24 @@ export class Party extends DurableObject {
    return {status:201,id:row.id};
   });
  }
+ copyRecord(){
+  const row=this.ctx.storage.sql.exec('SELECT version,data FROM invitation_copy WHERE id=1').toArray()[0];
+  return {version:row?.version??0,copy:JSON.parse(row?.data??'{}')};
+ }
+ async readCopy(){const current=this.copyRecord();return {version:current.version,event:{...eventDetails(this.env),...current.copy}};}
+ async saveCopy(input){
+  let copy;try{copy=validateCopy(input?.copy);}catch(e){return {status:400,error:e.message};}
+  return this.ctx.storage.transactionSync(()=>{
+   const current=this.copyRecord();
+   if(input.version!==current.version)return {status:409,error:'Another host changed the invitation. Cancel and reopen the editor.'};
+   const version=current.version+1;
+   this.ctx.storage.sql.exec('INSERT INTO invitation_copy(id,version,data) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET version=excluded.version,data=excluded.data',version,JSON.stringify({...current.copy,...copy}));
+   return {status:200,version};
+  });
+ }
  async handle(input){
   const req=new Request('https://party.internal'+input.path,{method:input.method,headers:input.headers,...(input.method==='POST'?{body:input.body}:{})});
-  const r=await handleApi(req,{STORE:this.store,PARTY_CODE:this.env.PARTY_CODE,PARTY_ADDRESS:this.env.PARTY_ADDRESS,PARTY_DETAILS:this.env.PARTY_DETAILS,WHATSAPP_URL:this.env.WHATSAPP_URL,PREPARE_ASSISTANT:true});
+  const r=await handleApi(req,{STORE:this.store,PARTY_CODE:this.env.PARTY_CODE,PARTY_ADDRESS:this.env.PARTY_ADDRESS,PARTY_DETAILS:JSON.stringify((await this.readCopy()).event),WHATSAPP_URL:this.env.WHATSAPP_URL,PREPARE_ASSISTANT:true});
   return {status:r.status,body:await r.json()};
  }
 }
@@ -48,6 +63,13 @@ export default {
   if(!env.PARTY_CODE||request.headers.get('x-party-code')!==env.PARTY_CODE)return respond({error:'Enter the party access code.'},401);
   if(!['GET','POST'].includes(request.method))return respond({error:'Not found'},404);
   const stub=env.PARTIES.getByName(eventDetails(env).id);
+  if(path==='/api/host/copy'){
+   if(!env.GALLERY_ADMIN_CODE||request.headers.get('x-gallery-admin')!==env.GALLERY_ADMIN_CODE)return respond({error:'Host code required.'},403);
+   if(request.method==='GET')return respond(await stub.readCopy());
+   const raw=await request.text();if(raw.length>12000)return respond({error:'Request too large'},413);
+   let input;try{input=JSON.parse(raw);}catch{return respond({error:'Invalid request.'},400);}
+   const result=await stub.saveCopy(input);return respond(result,result.status);
+  }
   if(path==='/api/gallery'&&request.method==='GET')return respond({photos:await stub.galleryList()});
   const replaceMatch=path.match(/^\/api\/gallery\/replace\/([1-9][0-9]{0,5})$/);
   if((path==='/api/gallery/upload'||replaceMatch)&&request.method==='POST'){

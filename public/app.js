@@ -4,6 +4,7 @@ const guestId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new
 const invite=new URLSearchParams(location.hash.slice(1)).get('invite');
 if(invite){sessionStorage.setItem('jam.code',invite);history.replaceState(null,'',location.pathname+location.search);}
 let code=sessionStorage.getItem('jam.code')||'',state=null,tab='Songs',busy=false,assistantResult=null;
+let editingCopy=false,copyAdmin="",copyVersion=0,copyOriginal={};
 let galleryLoaded=false,galleryUrls=[];
 const tabs=['Songs','Musicians','Equipment','Food & drinks','Ask JamBot'];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,7 +14,7 @@ const formData=f=>Object.fromEntries(new FormData(f));
 function notify(text='',error=false){status.textContent=text;status.className=error?'error':'';}
 async function api(path,body){const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'x-party-code':code,'x-guest-token':guestToken,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data;}
 async function load(renderNow=true){state=await api('state');if(renderNow)render();}
-function render(){ $('#login').hidden=true;$('#app').hidden=false;const ev=state.event;document.body.classList.add('invited');if(!galleryLoaded){galleryLoaded=true;loadGallery().catch(()=>{});}document.body.classList.toggle('theme-fillmore',ev.theme==='fillmore');$('#hero-first').textContent=ev.headline?'Jam &':'Jam';$('#hero-second').textContent=ev.headline||'together.';$('#hero-year').hidden=!ev.year;$('#hero-year').textContent=ev.year||'';$('#hero-kicker').textContent=ev.theme==='fillmore'?'LIVE MUSIC · GOOD FOOD · GOOD PEOPLE':'MAKE MUSIC. MAKE IT TOGETHER.';$('#seasonal-art').hidden=!ev.seasonal;$('#potluck-summary').hidden=!ev.potluck;$('#potluck-cta').hidden=!ev.potluck;$('#potluck-text').textContent=ev.menu||'Bring something to share if you’d like; no obligation.';$('#rsvp-cta').textContent=me()?'Update my RSVP':'RSVP · add your name';$('#event-title').textContent=ev.title||'Your jam session';$('#event-timing').textContent=[ev.date,ev.time,ev.location].filter(Boolean).join(' · ');$('#event-genres').replaceChildren(...(ev.genres||[]).map(g=>{const e=document.createElement('span');e.textContent=g;return e;}));$('#event-note').textContent=ev.guestNote||ev.music||'';$('#event-hosts').textContent=ev.hosts?'Hosted by '+ev.hosts:'';$('#pool-note').hidden=!ev.pool;$('#event-pool').textContent=ev.pool||'';$('#address').textContent=ev.address||'Address in your private invitation';const w=$('#whatsapp');w.hidden=!link(state.event.whatsapp);if(!w.hidden)w.href=state.event.whatsapp;
+function render(){if(editingCopy)return;$('#copy-open').hidden=false; $('#login').hidden=true;$('#app').hidden=false;const ev=state.event;document.body.classList.add('invited');if(!galleryLoaded){galleryLoaded=true;loadGallery().catch(()=>{});}document.body.classList.toggle('theme-fillmore',ev.theme==='fillmore');$('#hero-first').textContent=ev.headline?'Jam &':'Jam';$('#hero-second').textContent=ev.headline||'together.';$('#hero-year').hidden=!ev.year;$('#hero-year').textContent=ev.year||'';$('#hero-kicker').textContent=ev.theme==='fillmore'?'LIVE MUSIC · GOOD FOOD · GOOD PEOPLE':'MAKE MUSIC. MAKE IT TOGETHER.';$('#seasonal-art').hidden=!ev.seasonal;$('#potluck-summary').hidden=!ev.potluck;$('#potluck-cta').hidden=!ev.potluck;$('#potluck-text').textContent=ev.menu||'Bring something to share if you’d like; no obligation.';$('#rsvp-cta').textContent=me()?'Update my RSVP':'RSVP · add your name';$('#event-title').textContent=ev.title||'Your jam session';for(const key of ['date','time','location']){const el=$('#event-'+key);el.textContent=ev[key]||'';el.hidden=!ev[key];}$('#event-genres').replaceChildren(...(ev.genres||[]).map(g=>{const e=document.createElement('span');e.textContent=g;return e;}));$('#event-note').textContent=ev.guestNote||ev.music||'';$('#event-hosts').textContent=ev.hosts||'';$('#event-hosts').classList.toggle('has-hosts',!!ev.hosts);$('#pool-note').hidden=!ev.pool;$('#event-pool').textContent=ev.pool||'';$('#address').textContent=ev.address||'Address in your private invitation';const w=$('#whatsapp');w.hidden=!link(state.event.whatsapp);if(!w.hidden)w.href=state.event.whatsapp;
  $('#tabs').innerHTML=tabs.map(t=>'<button type="button" data-tab="'+t+'" class="'+(tab===t?'active':'')+'">'+(t==='Musicians'?'People & RSVP':t)+'</button>').join('');
  const g=me();$('#guest-notice').hidden=!!g;
  if(tab==='Musicians'){root.innerHTML=`<section class="panel"><h2>Your RSVP &amp; instruments</h2><form data-action="guest"><label>Name<input name="name" required maxlength="80" value="${esc(g?.name)}"></label><label>RSVP<select name="rsvp">${['yes','maybe','no'].map(v=>`<option value="${v}" ${(g?.rsvp||'yes')===v?'selected':''}>${({yes:"I'm coming",maybe:'Maybe',no:"Can't make it"})[v]}</option>`).join('')}</select></label><label>Instrument or voice (optional — listeners welcome)<input name="instruments" maxlength="160" placeholder="Trumpet, guitar, vocals, or listening!" value="${esc(g?.instruments)}"></label><label>Anything else? (optional)<input name="note" maxlength="300" value="${esc(g?.note)}"></label><button>Save RSVP</button></form></section><section class="panel"><h2>Who's coming? · ${state.guests.filter(x=>x.rsvp==='yes').length} confirmed</h2>${state.guests.map(x=>`<div class="entry"><div class="row spread"><strong>${esc(x.name)}</strong><span class="pill">${esc(x.rsvp)}</span></div><div>${esc(x.instruments||'Listening & enjoying')}</div><small>${esc(x.note)}</small></div>`).join('')||'<p>No RSVPs yet.</p>'}</section>`;}
@@ -28,10 +29,10 @@ async function askAssistant(question){if(busy)return;busy=true;try{assistantResu
 async function confirmAssistant(){if(!assistantResult?.proposal||busy)return;if(!me()){notify('Add your name in Musicians before confirming.',true);return;}busy=true;try{const {action,data}=assistantResult.proposal;await api(action,data);assistantResult={answer:'Saved your change.',proposal:null};await load();notify('Saved.');}catch(e){notify(e.message,true);}finally{busy=false;}}
 async function mutate(path,body){if(busy)return;if(path!=='guest'&&!me()){notify('Add your name under Musicians to make changes.',true);return;}busy=true;try{await api(path,body);await load();notify('Saved.');}catch(e){notify(e.message,true);}finally{busy=false;}}
 $('#login-form').addEventListener('submit',async e=>{e.preventDefault();code=formData(e.target).code.trim();try{await load(false);sessionStorage.setItem('jam.code',code);tab='Songs';render();notify();}catch(err){notify(err.message,true);}});
-$('#logout').onclick=()=>{sessionStorage.removeItem('jam.code');code='';state=null;galleryLoaded=false;galleryUrls.forEach(URL.revokeObjectURL);galleryUrls=[];$('#gallery-track').replaceChildren();$('#gallery').hidden=true;document.body.classList.remove('invited','theme-fillmore');$('#hero-first').textContent='Jam';$('#hero-second').textContent='together.';$('#hero-year').hidden=true;$('#hero-kicker').textContent='MAKE MUSIC. MAKE IT TOGETHER.';$('#app').hidden=true;$('#login').hidden=false;$('#login-form').reset();notify();};
-$('#app').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-confirm-agent')){confirmAssistant();return;}if(b.dataset.tab){tab=b.dataset.tab;render();notify();if(b.id==='rsvp-cta'||b.id==='potluck-cta'||b.closest('#guest-notice')){root.scrollIntoView({behavior:'smooth',block:'start'});if(tab==='Musicians')root.querySelector('input[name=name]')?.focus({preventScroll:true});}}if(b.dataset.vote)mutate('vote',{songId:Number(b.dataset.vote),active:b.dataset.active==='true'});if(b.dataset.part)mutate('part',{songId:Number(b.dataset.part),instrument:b.dataset.instrument,active:false});if(b.dataset.foodRemove)mutate('remove-food',{id:Number(b.dataset.foodRemove)});if(b.dataset.remove)mutate('remove-gear',{id:Number(b.dataset.remove)});});
+$('#logout').onclick=()=>{if(editingCopy)return;$('#copy-open').hidden=true;sessionStorage.removeItem('jam.code');code='';state=null;galleryLoaded=false;galleryUrls.forEach(URL.revokeObjectURL);galleryUrls=[];$('#gallery-track').replaceChildren();$('#gallery').hidden=true;document.body.classList.remove('invited','theme-fillmore');$('#hero-first').textContent='Jam';$('#hero-second').textContent='together.';$('#hero-year').hidden=true;$('#hero-kicker').textContent='MAKE MUSIC. MAKE IT TOGETHER.';$('#app').hidden=true;$('#login').hidden=false;$('#login-form').reset();notify();};
+$('#app').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||editingCopy)return;if(b.hasAttribute('data-confirm-agent')){confirmAssistant();return;}if(b.dataset.tab){tab=b.dataset.tab;render();notify();if(b.id==='rsvp-cta'||b.id==='potluck-cta'||b.closest('#guest-notice')){root.scrollIntoView({behavior:'smooth',block:'start'});if(tab==='Musicians')root.querySelector('input[name=name]')?.focus({preventScroll:true});}}if(b.dataset.vote)mutate('vote',{songId:Number(b.dataset.vote),active:b.dataset.active==='true'});if(b.dataset.part)mutate('part',{songId:Number(b.dataset.part),instrument:b.dataset.instrument,active:false});if(b.dataset.foodRemove)mutate('remove-food',{id:Number(b.dataset.foodRemove)});if(b.dataset.remove)mutate('remove-gear',{id:Number(b.dataset.remove)});});
 root.addEventListener('submit',e=>{e.preventDefault();const f=e.target,b=formData(f),a=f.dataset.action;if(a==='assistant'){askAssistant(b.question);return;}if(a==='part')Object.assign(b,{songId:Number(f.dataset.song),active:true});mutate(a,b);});
-setInterval(async()=>{if(!code||!state||busy||document.hidden||root.contains(document.activeElement))return;try{const before=JSON.stringify(state);await load(false);if(before!==JSON.stringify(state))render();}catch(e){notify(e.message,true);}},30000);
+setInterval(async()=>{if(!code||!state||busy||editingCopy||document.hidden||root.contains(document.activeElement))return;try{const before=JSON.stringify(state);await load(false);if(before!==JSON.stringify(state))render();}catch(e){notify(e.message,true);}},30000);
 if(code)load().catch(()=>{$('#login').hidden=false;sessionStorage.removeItem('jam.code');code='';notify('Please enter your invitation code again.',true);});
 
 async function loadGallery(){
@@ -51,3 +52,43 @@ $('#gallery-upload').addEventListener('submit',async e=>{
  e.preventDefault();const f=e.target,admin=f.elements.admin.value,files=[...f.elements.photos.files],out=$('#gallery-status');const button=f.querySelector('button');button.disabled=true;
  let count=0;try{for(const file of files){if(file.size>1500000)throw Error(file.name+' exceeds 1.5 MB.');const res=await fetch('/api/gallery/upload',{method:'POST',headers:{'x-party-code':code,'x-gallery-admin':admin,'content-type':'application/octet-stream'},body:file});const result=await res.json();if(!res.ok)throw Error(result.error||'Upload failed.');count++;out.textContent=count+' of '+files.length+' photos uploaded.';}f.reset();await loadGallery();out.textContent='Photos added.';}catch(err){out.textContent=err.message;await loadGallery().catch(()=>{});}finally{button.disabled=false;}
 });
+
+const editableCopy={headline:'hero-second',year:'hero-year',title:'event-title',date:'event-date',time:'event-time',location:'event-location',hosts:'event-hosts',guestNote:'event-note',pool:'event-pool',menu:'potluck-text',genres:'event-genres'};
+async function hostCopy(admin,body){
+ const r=await fetch('/api/host/copy',{method:body?'POST':'GET',headers:{'x-party-code':code,'x-gallery-admin':admin,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+ const data=await r.json();if(!r.ok)throw Error(data.error||'Could not update invitation.');return data;
+}
+$('#copy-open').onclick=()=>{if(!state||editingCopy)return;$('#copy-login').reset();$('#copy-login-status').textContent='';$('#copy-dialog').showModal();};
+$('#copy-close').onclick=()=>$('#copy-dialog').close();
+$('#copy-login').onsubmit=async e=>{
+ e.preventDefault();const f=e.target,admin=f.elements.admin.value,button=f.querySelector('button');button.disabled=true;
+ try{
+  const data=await hostCopy(admin);copyAdmin=admin;copyVersion=data.version;copyOriginal=data.event;editingCopy=true;
+  $('#copy-dialog').close();f.reset();document.body.classList.add('editing-copy');$('#copy-toolbar').hidden=false;$('#copy-status').textContent='';
+  $('#pool-note').hidden=false;$('#potluck-summary').hidden=false;
+  for(const [key,id] of Object.entries(editableCopy)){
+   const el=$('#'+id);el.hidden=false;el.textContent=key==='genres'?(data.event.genres||[]).join(', '):data.event[key]||'';
+   el.setAttribute('contenteditable','plaintext-only');el.setAttribute('role','textbox');el.setAttribute('aria-label',key==='genres'?'Genres, separated by commas':key);el.dataset.placeholder=key;el.spellcheck=true;
+  }
+  window.scrollTo({top:0,behavior:'instant'});$('#event-title').focus({preventScroll:true});
+ }catch(err){$('#copy-login-status').textContent=err.message;}finally{button.disabled=false;}
+};
+function endCopy(){
+ editingCopy=false;copyAdmin='';copyOriginal={};document.body.classList.remove('editing-copy');$('#copy-toolbar').hidden=true;
+ for(const id of Object.values(editableCopy)){const el=$('#'+id);el.removeAttribute('contenteditable');el.removeAttribute('role');el.removeAttribute('aria-label');delete el.dataset.placeholder;}
+ render();
+}
+$('#copy-cancel').onclick=()=>{endCopy();load().catch(()=>{});};
+$('#copy-save').onclick=async()=>{
+ if(!editingCopy)return;
+ const button=$('#copy-save');button.disabled=true;$('#copy-cancel').disabled=true;
+ const copy={};
+ for(const [key,id] of Object.entries(editableCopy)){
+  const value=$('#'+id).innerText.trim();const next=key==='genres'?value.split(',').map(v=>v.trim()).filter(Boolean):value;
+  if(JSON.stringify(next)!==JSON.stringify(copyOriginal[key]))copy[key]=next;
+ }
+ try{
+  if(Object.keys(copy).length)await hostCopy(copyAdmin,{version:copyVersion,copy});
+  state.event={...state.event,...copy};endCopy();notify('Invitation saved.');await load();
+ }catch(err){$('#copy-status').textContent=err.message;}finally{button.disabled=false;$('#copy-cancel').disabled=false;}
+};
