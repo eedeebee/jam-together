@@ -31,7 +31,7 @@ export default {
   try{const result=await stub.handle({path,method:request.method,headers,body});
    if(path==='/api/assistant'&&result.status===200){
     try{return respond(await runAssistant(env.AI,JSON.parse(body).question,result.body.context));}
-    catch(e){console.error('JamBot inference failed',e?.name);return respond({error:'JamBot is temporarily unavailable. You can still use the party lists.'},503);}
+    catch(e){console.error('JamBot inference failed', {name:e?.name,code:e?.code,category:/quota|limit|rate/i.test(String(e?.message))?'quota':/binding|not a function|undefined/i.test(String(e?.message))?'binding':/model|inference|provider/i.test(String(e?.message))?'model':/invalid assistant|json|parse/i.test(String(e?.message))?'format':'other'});return respond({error:'JamBot is temporarily unavailable. You can still use the party lists.'},503);}
    }
    return respond(result.body,result.status);}
   catch(e){console.error('Party request failed',e);return respond({error:'Please try again in a moment.'},503);}
