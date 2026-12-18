@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
-import worker from '../src/worker.js';
+import { handleApi } from '../src/api.js';
+import { schema } from '../src/schema.js';
+import { partyStore } from '../src/party-store.js';
 function fixture(ai){
- const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(readFileSync(new URL('../migrations/0001_initial.sql',import.meta.url),'utf8'));db.exec(readFileSync(new URL('../migrations/0002_assistant_quota.sql',import.meta.url),'utf8'));
- const DB={prepare(sql){return {bind(...args){const stmt=db.prepare(sql);return {all:async()=>({results:stmt.all(...args)}),first:async()=>stmt.get(...args),run:async()=>stmt.run(...args)};}};}};
- const env={DB,PARTY_CODE:'test-code',AI:ai};
+ const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(schema);db.exec(schema);
+ const sql={exec(query,...params){const stmt=db.prepare(query);return {toArray:()=>stmt.all(...params)};}};
+ const env={STORE:partyStore(sql),PARTY_CODE:'test-code',AI:ai};
  const token=crypto.randomUUID(),token2=crypto.randomUUID();
- const call=async(path,body,code='test-code',t=token)=>{const r=await worker.fetch(new Request('https://test/api/'+path,{method:body?'POST':'GET',headers:{'x-party-code':code,'x-guest-token':t},...(body?{body:JSON.stringify(body)}:{})}),env);return {status:r.status,data:await r.json()};};return {call,token,token2};
+ const call=async(path,body,code='test-code',t=token)=>{const r=await handleApi(new Request('https://test/api/'+path,{method:body?'POST':'GET',headers:{'x-party-code':code,'x-guest-token':t},...(body?{body:JSON.stringify(body)}:{})}),env);return {status:r.status,data:await r.json()};};return {call,token,token2};
 }
 test('private guest data, profile and song workflow',async()=>{const {call,token2}=fixture();assert.equal((await call('state',null,'wrong')).status,401);
  assert.equal((await call('song',{title:'Test'})).status,403);
