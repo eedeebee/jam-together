@@ -1,3 +1,4 @@
+import {runAssistant} from './assistant.js';
 const respond=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 function str(value,max,required=false){if(typeof value!=='string')value='';value=value.trim();if(value.length>max||required&&!value)throw fail(`Please enter valid text (maximum ${max} characters).`);return value;}
@@ -16,6 +17,14 @@ async function api(request,env){
  }
  if(method!=='POST')return respond({error:'Not found'},404);
  const raw=await request.text();if(raw.length>12000)throw fail('Request too large',413);let b;try{b=JSON.parse(raw)}catch{throw fail('Invalid JSON')};if(!b||typeof b!=='object')throw fail('Invalid JSON');const token=id(request.headers.get('x-guest-token'));const g=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),x=>x.toString(16).padStart(2,'0')).join('');
+ if(pathname==='/api/assistant'){
+  const question=str(b.question,500,true);if(!env.AI)throw fail('JamBot is not configured yet.',503);
+  const day=new Date().toISOString().slice(0,10);
+  const usage=await q('INSERT INTO assistant_usage(day,calls) VALUES (?,1) ON CONFLICT(day) DO UPDATE SET calls=calls+1 WHERE calls<80 RETURNING calls',day).first();
+  if(!usage)throw fail('JamBot has reached its daily request limit. The party app is still available.',429);
+  const [guests,songs,parts,gear,food]=await Promise.all([all('SELECT name,instruments,rsvp FROM guests LIMIT 50'),all('SELECT id,title,artist,musical_key FROM songs LIMIT 100'),all('SELECT parts.song_id,parts.instrument,guests.name FROM parts JOIN guests ON guests.id=parts.guest_id LIMIT 150'),all('SELECT gear.name,guests.name AS contributor FROM gear JOIN guests ON guests.id=gear.guest_id LIMIT 100'),all('SELECT food.name,guests.name AS contributor FROM food JOIN guests ON guests.id=food.guest_id LIMIT 100')]);
+  try{return respond(await runAssistant(env.AI,question,{guests,songs,parts,gear,food,date:'January 2, 2027, noon–4 PM',menu:'Tentative Vietnamese-inspired chicken and vegetarian tofu salads'}));}catch(e){console.error('JamBot inference failed');return respond({error:'JamBot is temporarily unavailable. You can still use the party lists.'},503);}
+ }
  if(pathname==='/api/guest'){
   const name=str(b.name,80,true),instruments=str(b.instruments,160),note=str(b.note,300),rsvp=b.rsvp;if(!['yes','maybe','no'].includes(rsvp))throw fail('Choose an RSVP.');
   await q('INSERT INTO guests(id,name,instruments,rsvp,note) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,instruments=excluded.instruments,rsvp=excluded.rsvp,note=excluded.note,updated_at=CURRENT_TIMESTAMP',g,name,instruments,rsvp,note).run();return respond({ok:true});

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import worker from '../src/worker.js';
-function fixture(){
- const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(readFileSync(new URL('../migrations/0001_initial.sql',import.meta.url),'utf8'));
+function fixture(ai){
+ const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(readFileSync(new URL('../migrations/0001_initial.sql',import.meta.url),'utf8'));db.exec(readFileSync(new URL('../migrations/0002_assistant_quota.sql',import.meta.url),'utf8'));
  const DB={prepare(sql){return {bind(...args){const stmt=db.prepare(sql);return {all:async()=>({results:stmt.all(...args)}),first:async()=>stmt.get(...args),run:async()=>stmt.run(...args)};}};}};
- const env={DB,PARTY_CODE:'test-code'};
+ const env={DB,PARTY_CODE:'test-code',AI:ai};
  const token=crypto.randomUUID(),token2=crypto.randomUUID();
  const call=async(path,body,code='test-code',t=token)=>{const r=await worker.fetch(new Request('https://test/api/'+path,{method:body?'POST':'GET',headers:{'x-party-code':code,'x-guest-token':t},...(body?{body:JSON.stringify(body)}:{})}),env);return {status:r.status,data:await r.json()};};return {call,token,token2};
 }
@@ -27,4 +27,21 @@ test('private guest data, profile and song workflow',async()=>{const {call,token
  assert.equal((await call('state')).data.food.length,1);
  await call('remove-food',{id:x.food[0].id});
  await call('vote',{songId,active:false});x=(await call('state')).data;assert.equal(x.food.length,0);assert.equal(x.votes.length,0);
+});
+
+test('JamBot proposals never mutate until the guest confirms',async()=>{
+ const fake={run:async()=>({response:{answer:'I can add cookies.',proposal:{action:'food',data:{name:'Cookies',note:'Homemade',guestId:'spoof'}}}})};
+ const {call}=fixture(fake);const answer=await call('assistant',{question:'Add cookies'});
+ assert.equal(answer.status,200);assert.deepEqual(answer.data.proposal,{action:'food',data:{name:'Cookies',note:'Homemade'}});
+ assert.equal((await call('state')).data.food.length,0);
+ assert.equal((await call('food',answer.data.proposal.data)).status,403);
+ await call('guest',{name:'Eric',rsvp:'yes'});
+ assert.equal((await call('food',answer.data.proposal.data)).status,200);
+ assert.equal((await call('state')).data.food.length,1);
+ for(let i=0;i<79;i++)assert.equal((await call('assistant',{question:'test'})).status,200);
+ assert.equal((await call('assistant',{question:'test'})).status,429);
+});
+test('JamBot rejects unsupported actions',async()=>{
+ const {call}=fixture({run:async()=>({response:JSON.stringify({answer:'No',proposal:{action:'delete-all',data:{}}})})});
+ assert.equal((await call('assistant',{question:'delete everything'})).data.proposal,null);
 });
