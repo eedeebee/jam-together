@@ -12,7 +12,7 @@ Reusable private party coordination app for music gatherings. Mobile-first stati
 - Account-free private invite URLs; optional WhatsApp group link.
 - Ask JamBot: Workers AI answers questions and proposes changes, with guest confirmation before writing.
 
-Event-specific information is supplied with the PARTY_DETAILS JSON runtime secret. The home address and WhatsApp invite are separate runtime secrets; none are checked in. Set PARTY_DETAILS to a JSON object with id (stable identifier), title, date, time, location, hosts, genres (array), seasonal (boolean, enables holiday illustrations), potluck (boolean, shows contribution CTA), music, guestNote, pool and menu fields. Changing id selects a different Durable Object; keep the same id for the same party.
+Event-specific information is supplied with the PARTY_DETAILS JSON runtime secret. The home address and WhatsApp invite are separate runtime secrets; none are checked in. Set PARTY_DETAILS to a JSON object with id (stable identifier), title, date, time, location, hosts, genres (array), theme (default or fillmore), headline, year, seasonal (boolean, enables holiday illustrations), potluck (boolean, shows contribution CTA), music, guestNote, pool and menu fields. Changing id selects a different Durable Object; keep the same id for the same party.
 
 ## Run locally
 
