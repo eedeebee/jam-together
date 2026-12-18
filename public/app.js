@@ -92,3 +92,26 @@ $('#copy-save').onclick=async()=>{
   state.event={...state.event,...copy};endCopy();notify('Invitation saved.');await load();
  }catch(err){$('#copy-status').textContent=err.message;}finally{button.disabled=false;$('#copy-cancel').disabled=false;}
 };
+
+
+// Reconstruct the private invite URL after the access fragment was removed.
+$('#share-invite').onclick=()=>{
+ if(!code||!state||editingCopy)return;
+ const url=new URL(location.pathname,location.origin);
+ url.hash=new URLSearchParams({invite:code}).toString();
+ $('#share-url').value=url.href;
+ $('#share-native').hidden=typeof navigator.share!=='function';
+ $('#share-status').textContent='';
+ $('#share-dialog').showModal();
+};
+$('#share-close').onclick=()=>$('#share-dialog').close();
+$('#share-dialog').addEventListener('close',()=>{$('#share-url').value='';});
+$('#share-copy').onclick=async()=>{
+ const field=$('#share-url');
+ try{await navigator.clipboard.writeText(field.value);$('#share-status').textContent='Invitation link copied!';}
+ catch{field.focus();field.select();let copied=false;try{copied=document.execCommand('copy');}catch{}$('#share-status').textContent=copied?'Invitation link copied!':'Link selected. Copy it using your device’s copy command.';}
+};
+$('#share-native').onclick=async()=>{
+ try{await navigator.share({title:state.event.title,url:$('#share-url').value});$('#share-status').textContent='Share menu completed.';}
+ catch(err){if(err.name!=='AbortError')$('#share-status').textContent='Use Copy link to share the invitation.';}
+};

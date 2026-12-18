@@ -85,3 +85,14 @@ nav{display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;padding:4px 0 8px;scrol
 .editing-copy #content,.editing-copy #tabs,.editing-copy .invite-actions,.editing-copy #logout {pointer-events:none;opacity:.65}
 .editing-copy #event-hosts::before {content:none}
 .editing-copy {padding-bottom:150px}
+
+/* Private invitation sharing. */
+#share-invite{min-height:44px}
+#share-dialog{width:min(92vw,480px);border:2px solid #edab60;border-radius:16px;padding:24px;background:#fff8eb;color:#251b39}
+#share-dialog::backdrop{background:#21152caa}
+#share-dialog h2{margin-top:0}
+#share-dialog input{width:100%;margin-top:6px}
+#share-dialog .share-buttons{margin-top:16px;flex-wrap:wrap;gap:8px}
+#share-status{min-height:1.2em;margin-bottom:0;font-weight:650}
+#share-native[hidden]{display:none}
+.editing-copy #share-invite{pointer-events:none;opacity:.65}
