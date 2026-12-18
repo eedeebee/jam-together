@@ -98,6 +98,8 @@ $('#copy-save').onclick=async()=>{
 $('#share-invite').onclick=()=>{
  if(!code||!state||editingCopy)return;
  const url=new URL(location.pathname,location.origin);
+ // Fresh preview URL for messengers that cached the previous page title.
+ url.searchParams.set('preview','2');
  url.hash=new URLSearchParams({invite:code}).toString();
  $('#share-url').value=url.href;
  $('#share-native').hidden=typeof navigator.share!=='function';

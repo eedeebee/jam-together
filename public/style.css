@@ -137,3 +137,8 @@ nav{display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;padding:4px 0 8px;scrol
  .theme-fillmore .hero h1{font-size:clamp(37px,10.5vw,54px)}
  #share-dialog .share-buttons>button{flex:1 1 auto;white-space:normal}
 }
+
+/* A leisurely record spin, with a still image for reduced-motion preferences. */
+@keyframes record-spin{from{transform:rotate(-13deg)}to{transform:rotate(347deg)}}
+.theme-fillmore .record{animation:record-spin 24s linear infinite}
+@media(prefers-reduced-motion:reduce){.theme-fillmore .record{animation:none!important}}
