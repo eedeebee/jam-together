@@ -1,0 +1,30 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import worker from '../src/worker.js';
+function fixture(){
+ const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(readFileSync(new URL('../migrations/0001_initial.sql',import.meta.url),'utf8'));
+ const DB={prepare(sql){return {bind(...args){const stmt=db.prepare(sql);return {all:async()=>({results:stmt.all(...args)}),first:async()=>stmt.get(...args),run:async()=>stmt.run(...args)};}};}};
+ const env={DB,PARTY_CODE:'test-code'};
+ const token=crypto.randomUUID(),token2=crypto.randomUUID();
+ const call=async(path,body,code='test-code',t=token)=>{const r=await worker.fetch(new Request('https://test/api/'+path,{method:body?'POST':'GET',headers:{'x-party-code':code,'x-guest-token':t},...(body?{body:JSON.stringify(body)}:{})}),env);return {status:r.status,data:await r.json()};};return {call,token,token2};
+}
+test('private guest data, profile and song workflow',async()=>{const {call,token2}=fixture();assert.equal((await call('state',null,'wrong')).status,401);
+ assert.equal((await call('song',{title:'Test'})).status,403);
+ assert.equal((await call('guest',{name:'Eric',rsvp:'yes',instruments:'Guitar'})).status,200);
+ assert.equal((await call('song',{title:'Tune',link:'javascript:alert(1)'})).status,400);
+ assert.equal((await call('song',{title:'Tune',artist:'Band',key:'A'})).status,200);
+ const s=(await call('state')).data;assert.equal(s.songs[0].title,'Tune');const songId=s.songs[0].id;
+ for(let i=0;i<2;i++)assert.equal((await call('vote',{songId,active:true})).status,200);
+ await call('part',{songId,instrument:'Guitar',active:true});
+ await call('gear',{name:'Amp'});
+ await call('food',{name:'Cookies',note:'Vegetarian'});
+ await call('message',{body:'Hello!'});
+ let x=(await call('state')).data;assert.equal(x.votes.length,1);assert.equal(x.parts.length,1);assert.equal(x.gear.length,1);assert.equal(x.food.length,1);assert.equal(x.messages[0].body,'Hello!');
+ await call('guest',{name:'Other',rsvp:'maybe'},'test-code',token2);
+ await call('remove-food',{id:x.food[0].id},'test-code',token2);
+ assert.equal((await call('state')).data.food.length,1);
+ await call('remove-food',{id:x.food[0].id});
+ await call('vote',{songId,active:false});x=(await call('state')).data;assert.equal(x.food.length,0);assert.equal(x.votes.length,0);
+});

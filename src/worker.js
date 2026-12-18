@@ -1,0 +1,36 @@
+const respond=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
+const fail=(message,status=400)=>Object.assign(new Error(message),{status});
+function str(value,max,required=false){if(typeof value!=='string')value='';value=value.trim();if(value.length>max||required&&!value)throw fail(`Please enter valid text (maximum ${max} characters).`);return value;}
+function id(value){if(typeof value!=='string'||!/^[0-9a-f-]{36}$/i.test(value))throw fail('Invalid guest ID');return value;}
+function num(value){if(!Number.isSafeInteger(value)||value<1)throw fail('Invalid ID');return value;}
+function url(value){value=str(value,500);if(value){try{const u=new URL(value);if(!['http:','https:'].includes(u.protocol))throw Error();}catch{throw fail('Use an http or https link.');}}return value;}
+function safeEqual(a,b){if(typeof a!=='string'||typeof b!=='string')return false;const x=new TextEncoder().encode(a),y=new TextEncoder().encode(b);let diff=x.length^y.length;for(let i=0;i<Math.max(x.length,y.length);i++)diff|=(x[i]||0)^(y[i]||0);return diff===0;}
+async function api(request,env){
+ const {pathname}=new URL(request.url),method=request.method;
+ if(!env.PARTY_CODE||!safeEqual(request.headers.get('x-party-code'),env.PARTY_CODE))return respond({error:'Enter the party access code.'},401);
+ const db=env.DB, q=(sql,...args)=>db.prepare(sql).bind(...args), all=async(sql,...args)=>(await q(sql,...args).all()).results;
+ if(method==='GET'&&pathname==='/api/state'){
+  const [guests,songs,votes,parts,gear,food,messages]=await Promise.all([
+   all('SELECT * FROM guests ORDER BY name'),all('SELECT songs.*,guests.name AS suggested_by FROM songs JOIN guests ON guests.id=songs.guest_id ORDER BY songs.id DESC'),all('SELECT * FROM votes'),all('SELECT parts.*,guests.name AS guest_name FROM parts JOIN guests ON guests.id=parts.guest_id'),all('SELECT gear.*,guests.name AS guest_name FROM gear JOIN guests ON guests.id=gear.guest_id ORDER BY gear.id DESC'),all('SELECT food.*,guests.name AS guest_name FROM food JOIN guests ON guests.id=food.guest_id ORDER BY food.id DESC'),all('SELECT * FROM (SELECT messages.*,guests.name AS guest_name FROM messages JOIN guests ON guests.id=messages.guest_id ORDER BY messages.id DESC LIMIT 100) ORDER BY id')]);
+  return respond({guests,songs,votes,parts,gear,food,messages,event:{address:env.PARTY_ADDRESS||'',whatsapp:env.WHATSAPP_URL||''}});
+ }
+ if(method!=='POST')return respond({error:'Not found'},404);
+ const raw=await request.text();if(raw.length>12000)throw fail('Request too large',413);let b;try{b=JSON.parse(raw)}catch{throw fail('Invalid JSON')};if(!b||typeof b!=='object')throw fail('Invalid JSON');const token=id(request.headers.get('x-guest-token'));const g=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),x=>x.toString(16).padStart(2,'0')).join('');
+ if(pathname==='/api/guest'){
+  const name=str(b.name,80,true),instruments=str(b.instruments,160),note=str(b.note,300),rsvp=b.rsvp;if(!['yes','maybe','no'].includes(rsvp))throw fail('Choose an RSVP.');
+  await q('INSERT INTO guests(id,name,instruments,rsvp,note) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,instruments=excluded.instruments,rsvp=excluded.rsvp,note=excluded.note,updated_at=CURRENT_TIMESTAMP',g,name,instruments,rsvp,note).run();return respond({ok:true});
+ }
+ if(!await q('SELECT id FROM guests WHERE id=?',g).first())throw fail('Save your RSVP/profile first.',403);
+ switch(pathname){
+ case '/api/song':await q('INSERT INTO songs(title,artist,musical_key,link,note,guest_id) VALUES (?,?,?,?,?,?)',str(b.title,120,true),str(b.artist,120),str(b.key,30),url(b.link),str(b.note,300),g).run();break;
+ case '/api/vote':{const s=num(b.songId);if(b.active===true)await q('INSERT OR IGNORE INTO votes(song_id,guest_id) VALUES (?,?)',s,g).run();else await q('DELETE FROM votes WHERE song_id=? AND guest_id=?',s,g).run();break;}
+ case '/api/part':{const s=num(b.songId),instrument=str(b.instrument,60,true);if(b.active===true)await q('INSERT OR IGNORE INTO parts(song_id,guest_id,instrument) VALUES (?,?,?)',s,g,instrument).run();else await q('DELETE FROM parts WHERE song_id=? AND guest_id=? AND instrument=?',s,g,instrument).run();break;}
+ case '/api/gear':await q('INSERT INTO gear(name,note,guest_id) VALUES (?,?,?)',str(b.name,100,true),str(b.note,300),g).run();break;
+ case '/api/food':await q('INSERT INTO food(name,note,guest_id) VALUES (?,?,?)',str(b.name,100,true),str(b.note,300),g).run();break;
+ case '/api/remove-food':await q('DELETE FROM food WHERE id=? AND guest_id=?',num(b.id),g).run();break;
+ case '/api/message':await q('INSERT INTO messages(guest_id,body) VALUES (?,?)',g,str(b.body,500,true)).run();break;
+ case '/api/remove-gear':await q('DELETE FROM gear WHERE id=? AND guest_id=?',num(b.id),g).run();break;
+ default:return respond({error:'Not found'},404);
+ }return respond({ok:true});
+}
+export default {async fetch(request,env){try{if(new URL(request.url).pathname.startsWith('/api/'))return await api(request,env);return env.ASSETS.fetch(request);}catch(e){if(!e.status)console.error(e);return respond({error:e.status?e.message:'Something went wrong. Please try again.'},e.status||500);}}};
