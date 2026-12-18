@@ -12,14 +12,23 @@ export class Party extends DurableObject {
   ctx.blockConcurrencyWhile(async()=>{ctx.storage.sql.exec(schema).toArray();});
   this.store=partyStore(ctx.storage.sql);
  }
- async galleryList(){return this.ctx.storage.sql.exec('SELECT id FROM gallery_photos ORDER BY id').toArray();}
+ async galleryList(){return this.ctx.storage.sql.exec('SELECT id,digest FROM gallery_photos ORDER BY id').toArray();}
  async galleryPhoto(id){return this.ctx.storage.sql.exec('SELECT mime,bytes FROM gallery_photos WHERE id=?',id).toArray()[0]??null;}
- async galleryAdd(bytes){
+ async galleryAdd(bytes,replaceId=null,expectedDigest=null){
   const mime=photoMime(bytes);if(!mime||bytes.byteLength>MAX_PHOTO_BYTES)return {status:400,error:'Choose a JPEG, PNG or WebP image under 1.5 MB.'};
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
   const sql=this.ctx.storage.sql;
   return this.ctx.storage.transactionSync(()=>{
-   const old=sql.exec('SELECT id FROM gallery_photos WHERE digest=?',digest).toArray()[0];if(old)return {status:200,id:old.id,duplicate:true};
+   const old=sql.exec('SELECT id FROM gallery_photos WHERE digest=?',digest).toArray()[0];
+   if(replaceId!==null){
+    const current=sql.exec('SELECT digest FROM gallery_photos WHERE id=?',replaceId).toArray()[0];
+    if(!current)return {status:404,error:'Photo not found.'};
+    if(current.digest!==expectedDigest)return {status:409,error:'Original photo has changed.'};
+    if(old&&old.id!==replaceId)return {status:409,error:'Replacement already appears in the gallery.'};
+    sql.exec('UPDATE gallery_photos SET digest=?,mime=?,bytes=? WHERE id=?',digest,mime,bytes,replaceId);
+    return {status:200,id:replaceId,replaced:true};
+   }
+   if(old)return {status:200,id:old.id,duplicate:true};
    const count=sql.exec('SELECT COUNT(*) as count FROM gallery_photos').toArray()[0].count;if(count>=MAX_PHOTOS)return {status:409,error:'Gallery is full.'};
    const row=sql.exec('INSERT INTO gallery_photos(digest,mime,bytes) VALUES(?,?,?) RETURNING id',digest,mime,bytes).toArray()[0];
    return {status:201,id:row.id};
@@ -40,13 +49,15 @@ export default {
   if(!['GET','POST'].includes(request.method))return respond({error:'Not found'},404);
   const stub=env.PARTIES.getByName(eventDetails(env).id);
   if(path==='/api/gallery'&&request.method==='GET')return respond({photos:await stub.galleryList()});
-  if(path==='/api/gallery/upload'&&request.method==='POST'){
+  const replaceMatch=path.match(/^\/api\/gallery\/replace\/([1-9][0-9]{0,5})$/);
+  if((path==='/api/gallery/upload'||replaceMatch)&&request.method==='POST'){
    if(!env.GALLERY_ADMIN_CODE||request.headers.get('x-gallery-admin')!==env.GALLERY_ADMIN_CODE)return respond({error:'A host photo-upload code is required.'},403);
    const stated=Number(request.headers.get('content-length'));if(stated>MAX_PHOTO_BYTES)return respond({error:'Photo too large.'},413);
    const reader=request.body?.getReader();if(!reader)return respond({error:'Choose a photo.'},400);const chunks=[];let total=0;
    for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>MAX_PHOTO_BYTES){await reader.cancel();return respond({error:'Photo too large.'},413);}chunks.push(value);}
    const data=new Uint8Array(total);let offset=0;for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.byteLength;}
-   const result=await stub.galleryAdd(data.buffer);return respond(result,result.status);
+   const expected=request.headers.get('x-gallery-expected');if(replaceMatch&&!/^[a-f0-9]{64}$/.test(expected||''))return respond({error:'Expected original photo digest is required.'},400);
+   const result=await stub.galleryAdd(data.buffer,replaceMatch?Number(replaceMatch[1]):null,expected);return respond(result,result.status);
   }
   const photoMatch=path.match(/^\/api\/gallery\/photo\/([1-9][0-9]{0,5})$/);
   if(photoMatch&&request.method==='GET'){
