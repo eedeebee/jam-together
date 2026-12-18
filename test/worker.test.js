@@ -46,3 +46,11 @@ test('JamBot rejects unsupported actions',async()=>{
  const {call}=fixture({run:async()=>({response:JSON.stringify({answer:'No',proposal:{action:'delete-all',data:{}}})})});
  assert.equal((await call('assistant',{question:'delete everything'})).data.proposal,null);
 });
+
+test('JamBot handles structured answers with no write operation',async()=>{
+ const {call}=fixture({run:async()=>({response:{answer:{music:'Blues',pool:'Bring a towel'},proposal:null}})});
+ const result=await call('assistant',{question:'What is planned?'});
+ assert.equal(result.status,200);
+ assert.match(result.data.answer,/music: Blues/);
+ assert.equal(result.data.proposal,null);
+});
