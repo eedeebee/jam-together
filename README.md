@@ -56,3 +56,7 @@ Create an empty public or private repository under your personal account, then f
     git push -u origin main
 
 Never commit .dev.vars, Cloudflare tokens or access codes.
+
+### Event photo gallery
+
+Guests view the gallery only through the invitation-protected API. Photos are stored as BLOBs in the party's Durable Object, not in source control or public static assets. Set a distinct, randomly generated `GALLERY_ADMIN_CODE` Worker secret to enable host uploads. Open the gallery's Host tools, enter the code and select one or more JPEG, PNG or WebP images (1.5 MB each; 100 photos maximum). Exact duplicate files are rejected from storage without adding duplicate slides.

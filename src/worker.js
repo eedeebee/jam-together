@@ -4,12 +4,26 @@ import { schema } from './schema.js';
 import { partyStore } from './party-store.js';
 import {runAssistant} from './assistant.js';
 import {eventDetails} from './event.js';
+import {photoMime,MAX_PHOTO_BYTES,MAX_PHOTOS} from './gallery.js';
 
 export class Party extends DurableObject {
  constructor(ctx,env){
   super(ctx,env);
   ctx.blockConcurrencyWhile(async()=>{ctx.storage.sql.exec(schema).toArray();});
   this.store=partyStore(ctx.storage.sql);
+ }
+ async galleryList(){return this.ctx.storage.sql.exec('SELECT id FROM gallery_photos ORDER BY id').toArray();}
+ async galleryPhoto(id){return this.ctx.storage.sql.exec('SELECT mime,bytes FROM gallery_photos WHERE id=?',id).toArray()[0]??null;}
+ async galleryAdd(bytes){
+  const mime=photoMime(bytes);if(!mime||bytes.byteLength>MAX_PHOTO_BYTES)return {status:400,error:'Choose a JPEG, PNG or WebP image under 1.5 MB.'};
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  const sql=this.ctx.storage.sql;
+  return this.ctx.storage.transactionSync(()=>{
+   const old=sql.exec('SELECT id FROM gallery_photos WHERE digest=?',digest).toArray()[0];if(old)return {status:200,id:old.id,duplicate:true};
+   const count=sql.exec('SELECT COUNT(*) as count FROM gallery_photos').toArray()[0].count;if(count>=MAX_PHOTOS)return {status:409,error:'Gallery is full.'};
+   const row=sql.exec('INSERT INTO gallery_photos(digest,mime,bytes) VALUES(?,?,?) RETURNING id',digest,mime,bytes).toArray()[0];
+   return {status:201,id:row.id};
+  });
  }
  async handle(input){
   const req=new Request('https://party.internal'+input.path,{method:input.method,headers:input.headers,...(input.method==='POST'?{body:input.body}:{})});
@@ -24,9 +38,23 @@ export default {
   if(!path.startsWith('/api/'))return env.ASSETS.fetch(request);
   if(!env.PARTY_CODE||request.headers.get('x-party-code')!==env.PARTY_CODE)return respond({error:'Enter the party access code.'},401);
   if(!['GET','POST'].includes(request.method))return respond({error:'Not found'},404);
+  const stub=env.PARTIES.getByName(eventDetails(env).id);
+  if(path==='/api/gallery'&&request.method==='GET')return respond({photos:await stub.galleryList()});
+  if(path==='/api/gallery/upload'&&request.method==='POST'){
+   if(!env.GALLERY_ADMIN_CODE||request.headers.get('x-gallery-admin')!==env.GALLERY_ADMIN_CODE)return respond({error:'A host photo-upload code is required.'},403);
+   const stated=Number(request.headers.get('content-length'));if(stated>MAX_PHOTO_BYTES)return respond({error:'Photo too large.'},413);
+   const reader=request.body?.getReader();if(!reader)return respond({error:'Choose a photo.'},400);const chunks=[];let total=0;
+   for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>MAX_PHOTO_BYTES){await reader.cancel();return respond({error:'Photo too large.'},413);}chunks.push(value);}
+   const data=new Uint8Array(total);let offset=0;for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.byteLength;}
+   const result=await stub.galleryAdd(data.buffer);return respond(result,result.status);
+  }
+  const photoMatch=path.match(/^\/api\/gallery\/photo\/([1-9][0-9]{0,5})$/);
+  if(photoMatch&&request.method==='GET'){
+   const photo=await stub.galleryPhoto(Number(photoMatch[1]));if(!photo)return respond({error:'Photo not found.'},404);
+   return new Response(photo.bytes,{headers:{'content-type':photo.mime,'cache-control':'private, no-store','x-content-type-options':'nosniff'}});
+  }
   const body=request.method==='POST'?await request.text():undefined;
   if(body?.length>12000)return respond({error:'Request too large'},413);
-  const stub=env.PARTIES.getByName(eventDetails(env).id);
   const headers={};for(const k of ['x-party-code','x-guest-token']){const v=request.headers.get(k);if(v!==null)headers[k]=v;}
   try{const result=await stub.handle({path,method:request.method,headers,body});
    if(path==='/api/assistant'&&result.status===200){
