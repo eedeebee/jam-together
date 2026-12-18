@@ -64,7 +64,7 @@ export default {
   if(!['GET','POST'].includes(request.method))return respond({error:'Not found'},404);
   const stub=env.PARTIES.getByName(eventDetails(env).id);
   if(path==='/api/host/copy'){
-   if(!env.GALLERY_ADMIN_CODE||request.headers.get('x-gallery-admin')!==env.GALLERY_ADMIN_CODE)return respond({error:'Host code required.'},403);
+   const hostCode=env.COPY_ADMIN_CODE||env.GALLERY_ADMIN_CODE;if(!hostCode||request.headers.get('x-gallery-admin')!==hostCode)return respond({error:'Host code required.'},403);
    if(request.method==='GET')return respond(await stub.readCopy());
    const raw=await request.text();if(raw.length>12000)return respond({error:'Request too large'},413);
    let input;try{input=JSON.parse(raw);}catch{return respond({error:'Invalid request.'},400);}
