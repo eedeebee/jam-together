@@ -9,3 +9,11 @@ nav{display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;padding:4px 0 8px;scrol
 @media(max-width:650px){.tagline{max-width:85%}.record{top:47px;width:125px;right:-38px}.hero-content{overflow:visible}}
 
 .pool-note{display:flex;align-items:center;gap:14px;padding:16px 18px;margin:0 0 17px;border-radius:12px;background:#e4e9e0;border:1px solid #d5ddcf}.pool-note b{font-size:15px}.pool-note p{margin:2px 0 0;font-size:13px;color:#515e53}.pool-icon{font-family:Georgia,serif;font-size:38px;line-height:1;color:#507864}
+
+/* Optional event-level seasonal illustration; the generic app stays unthemed. */
+.session{position:relative;overflow:hidden}
+.seasonal-art{float:right;width:216px;margin:1px 0 12px 22px;text-align:center}
+.seasonal-art svg{display:block;width:100%;height:auto}
+.seasonal-art span{display:block;margin-top:3px;color:#766c56;font-size:8px;font-weight:750;letter-spacing:.14em}
+.session:has(.seasonal-art:not([hidden])){background:linear-gradient(125deg,#fffdf8 45%,#f3eee2 100%)}
+@media(max-width:650px){.seasonal-art{float:none;width:170px;margin:0 0 12px auto}.seasonal-art span{font-size:7px}}
