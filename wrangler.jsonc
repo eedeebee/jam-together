@@ -5,5 +5,5 @@
   "compatibility_date": "2026-12-17",
   "assets": {"directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"]},
   "ai": {"binding": "AI"},
-  "d1_databases": [{"binding": "DB", "database_name": "jam-together", "database_id": "00000000-0000-0000-0000-000000000000"}]
+  "d1_databases": [{"binding": "DB", "database_name": "jam-together", "database_id": "cf7fc170-48fe-442c-8b71-993b7ebb235b"}]
 }
