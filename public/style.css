@@ -99,3 +99,41 @@ nav{display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;padding:4px 0 8px;scrol
 
 .event-actions{flex-wrap:wrap}
 @media(max-width:650px){.event-actions{justify-content:flex-start}}
+
+/* Comfortable phone layout: no hidden navigation, tiny targets or overflowing text. */
+@media(max-width:650px){
+ #tabs{display:flex;flex-wrap:wrap;overflow:visible;gap:8px;padding:4px 0 8px}
+ #tabs button{flex:1 1 auto;min-height:44px;padding:10px 13px;white-space:normal}
+ button,.event a{min-height:44px}
+ .event-actions{gap:8px;align-items:stretch}
+ .event-actions button,.event-actions a{white-space:normal}
+ .event-actions #logout{margin-left:auto}
+ .panel,.song,.row>*,.columns>*,.gallery-heading>*,.pool-note>div{min-width:0}
+ .panel,.song,.event,.pool-note,.pill,.genres span,.hero-content{overflow-wrap:anywhere}
+ .pill,.genres span{max-width:100%;white-space:normal}
+ .pill{display:inline-block}
+ .pill button{min-width:44px}
+ .session .seasonal-art{float:right;width:100px;margin:0 0 6px 12px}
+ .session h2{overflow-wrap:anywhere}
+ .session .event-meta{clear:both;line-height:1.65}
+ .session .tagline{max-width:100%}
+ .gallery-heading{align-items:flex-start;flex-wrap:wrap}
+ .gallery-heading h2{margin-bottom:6px}
+ .gallery-controls button{min-width:44px;min-height:44px}
+ .gallery-slide{height:clamp(160px,54vw,230px)}
+ input,select,textarea,label{min-width:0;max-width:100%}
+ label{font-size:13px}
+ .guest-notice button{width:100%}
+ #copy-dialog,#share-dialog{max-height:calc(100dvh - 24px);overflow:auto;padding:20px}
+ #copy-toolbar{bottom:max(12px,env(safe-area-inset-bottom));padding:12px 14px}
+ #copy-toolbar .row>button{flex:1 1 auto;white-space:normal}
+ .editing-copy{padding-bottom:210px}
+}
+@media(max-width:400px){
+ .invite-actions button{width:100%}
+ .event-actions #logout{margin-left:0}
+ .session .seasonal-art{width:82px}
+ .session h2{font-size:29px}
+ .theme-fillmore .hero h1{font-size:clamp(37px,10.5vw,54px)}
+ #share-dialog .share-buttons>button{flex:1 1 auto;white-space:normal}
+}
