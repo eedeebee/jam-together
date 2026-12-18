@@ -2,7 +2,7 @@
 const actions=new Set(['song','food','gear','part','vote']);
 const allowed={song:['title','artist','key','link','note'],food:['name','note'],gear:['name','note'],part:['songId','instrument','active'],vote:['songId','active']};
 export function parseAssistant(result){
- let x=result?.response??result; if(typeof x==='string') x=JSON.parse(x);
+ let x=result?.response??result?.choices?.[0]?.message?.content??result; if(typeof x==='string') x=JSON.parse(x);
  if(!x||typeof x.answer!=='string')throw Error('Invalid assistant response');
  let proposal=null;
  if(x.proposal&&actions.has(x.proposal.action)&&x.proposal.data&&typeof x.proposal.data==='object'){

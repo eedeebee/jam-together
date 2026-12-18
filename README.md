@@ -1,6 +1,6 @@
 # Jam Together
 
-A private party coordination app for a New Year's jam, January 2, 2027, noon–4 PM. Mobile-first static UI (native JavaScript modules), Cloudflare Workers JSON API and a SQLite-backed Durable Object per party. No framework or third-party runtime dependencies.
+Reusable private party coordination app for music gatherings. Mobile-first static UI (native JavaScript modules), Cloudflare Workers JSON API and a SQLite-backed Durable Object per party. No framework or third-party runtime dependencies.
 
 ## Features
 
@@ -12,7 +12,7 @@ A private party coordination app for a New Year's jam, January 2, 2027, noon–4
 - Account-free private invite URLs; optional WhatsApp group link.
 - Ask JamBot: Workers AI answers questions and proposes changes, with guest confirmation before writing.
 
-The tentative host menu is Vietnamese-inspired chicken salad and vegetarian tofu salad; change copy in public/app.js. The home address and WhatsApp invite are runtime secrets, not checked in.
+Event-specific information is supplied with the PARTY_DETAILS JSON runtime secret. The home address and WhatsApp invite are separate runtime secrets; none are checked in. Set PARTY_DETAILS to a JSON object with id (stable identifier), title, date, time, location, hosts, genres (array), music, guestNote, pool and menu fields. Changing id selects a different Durable Object; keep the same id for the same party.
 
 ## Run locally
 
@@ -31,7 +31,7 @@ Local Durable Object storage lives in .wrangler (ignored). The Party class initi
 1. Log in: `npx wrangler login`.
 2. Deploy the Worker: `npm run deploy`. Wrangler creates the SQLite-backed Party Durable Object namespace using the v1 migration.
 3. Set the required access secret: `npx wrangler secret put PARTY_CODE`. Use a long random code (e.g. `openssl rand -hex 16`).
-4. Optional: `npx wrangler secret put PARTY_ADDRESS` and `npx wrangler secret put WHATSAPP_URL`.
+4. Optional: `npx wrangler secret put PARTY_DETAILS`, `npx wrangler secret put PARTY_ADDRESS` and `npx wrangler secret put WHATSAPP_URL`.
 5. Open the Worker URL and verify unauthorized API requests return 401. Share the private URL with a fragment: `https://YOUR-APP.workers.dev/#invite=YOUR_RANDOM_PARTY_CODE`. The browser reads and removes it and stores the code in session storage. Guests can browse before entering a name.
 
 For Git-based deploys, connect your **personal** GitHub repo in Cloudflare Workers & Pages > Create > Import a repository. Select jam-together, use `npm run deploy` as deploy command, and configure the Worker secrets before sharing the first production deploy. The GitHub Actions workflow runs tests; deployments are intentionally not automated until your Cloudflare setup is configured.
