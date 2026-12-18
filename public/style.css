@@ -17,3 +17,18 @@ nav{display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;padding:4px 0 8px;scrol
 .seasonal-art span{display:block;margin-top:3px;color:#766c56;font-size:8px;font-weight:750;letter-spacing:.14em}
 .session:has(.seasonal-art:not([hidden])){background:linear-gradient(125deg,#fffdf8 45%,#f3eee2 100%)}
 @media(max-width:650px){.seasonal-art{float:none;width:170px;margin:0 0 12px auto}.seasonal-art span{font-size:7px}}
+
+/* Invite-specific hierarchy: make the event and guest actions easy to find. */
+.invited .hero{min-height:190px;padding-top:24px;padding-bottom:24px}
+.invited .hero h1{font-size:clamp(54px,8vw,88px);margin:20px 0 14px;line-height:.84}
+.invited .hero .record{width:165px}
+.invited .hero .tagline{font-size:14px}
+.session h2{font-size:clamp(31px,4.5vw,44px);margin:5px 0 10px}
+.session .event-meta{font-size:15px;letter-spacing:.01em;font-weight:750;margin-bottom:10px;color:var(--ink)}
+.invite-actions{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0 0}
+.invite-actions button:first-child{background:#c75236;color:white;border-color:#c75236}
+.invite-actions button:first-child:hover{background:#a9432e}
+.potluck-summary{margin-top:16px;padding:15px 17px;background:#f0ead9;border:1px solid #e3d9bf;border-radius:9px}
+.potluck-summary p{color:#57584c;margin:4px 0 0;font-size:14px}
+#content{scroll-margin-top:12px}
+@media(max-width:650px){.invited .hero{min-height:160px;padding-top:18px;padding-bottom:18px}.invited .hero h1{font-size:clamp(54px,13vw,74px);margin:16px 0 12px}.invited .hero .record{width:100px;top:32px}.session .seasonal-art{width:125px;margin:0 0 7px auto}.invite-actions button{white-space:normal;padding:12px 14px}.session .event-meta{font-size:14px}.session h2{font-size:31px}}
