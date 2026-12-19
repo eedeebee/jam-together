@@ -11,10 +11,10 @@ if(invite){
  inviteUrl.searchParams.delete('invite');inviteUrl.hash='';
  history.replaceState(null,'',inviteUrl.pathname+inviteUrl.search);
 }
-let code=invite||readStorage('sessionStorage','jam.code')||'',state=null,tab='Songs',busy=false,assistantResult=null;
+let code=invite||readStorage('sessionStorage','jam.code')||'',state=null,tab='Musicians',busy=false,assistantResult=null;
 let editingCopy=false,copyAdmin="",copyVersion=0,copyOriginal={};
 let galleryLoaded=false,galleryUrls=[];
-const tabs=['Songs','Musicians','Equipment','Food & drinks','Ask JamBot'];
+const tabs=['Musicians','Songs','Equipment','Food & drinks','Ask JamBot'];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const link=v=>{try{return ['https:','http:'].includes(new URL(v).protocol)?esc(v):'';}catch{return '';}};
 const me=()=>state?.guests.find(g=>g.id===guestId);
@@ -36,7 +36,7 @@ function showAssistant(){const el=$('#assistant-result');if(!el||!assistantResul
 async function askAssistant(question){if(busy)return;busy=true;try{assistantResult=await api('assistant',{question});showAssistant();notify();}catch(e){notify(e.message,true);}finally{busy=false;}}
 async function confirmAssistant(){if(!assistantResult?.proposal||busy)return;if(!me()){notify('Add your name in Musicians before confirming.',true);return;}busy=true;try{const {action,data}=assistantResult.proposal;await api(action,data);assistantResult={answer:'Saved your change.',proposal:null};await load();notify('Saved.');}catch(e){notify(e.message,true);}finally{busy=false;}}
 async function mutate(path,body){if(busy)return;if(path!=='guest'&&!me()){notify('Add your name under Musicians to make changes.',true);return;}busy=true;try{await api(path,body);await load();notify('Saved.');}catch(e){notify(e.message,true);}finally{busy=false;}}
-$('#login-form').addEventListener('submit',async e=>{e.preventDefault();code=formData(e.target).code.trim();try{await load(false);writeStorage('sessionStorage','jam.code',code);tab='Songs';render();notify();}catch(err){notify(err.message,true);}});
+$('#login-form').addEventListener('submit',async e=>{e.preventDefault();code=formData(e.target).code.trim();try{await load(false);writeStorage('sessionStorage','jam.code',code);tab='Musicians';render();notify();}catch(err){notify(err.message,true);}});
 $('#logout').onclick=()=>{if(editingCopy)return;$('#copy-open').hidden=true;removeStorage('sessionStorage','jam.code');code='';state=null;galleryLoaded=false;galleryUrls.forEach(URL.revokeObjectURL);galleryUrls=[];$('#gallery-track').replaceChildren();$('#gallery').hidden=true;document.body.classList.remove('invited','theme-fillmore');$('#hero-first').textContent='Jam';$('#hero-second').textContent='together.';$('#hero-year').hidden=true;$('#hero-kicker').textContent='MAKE MUSIC. MAKE IT TOGETHER.';$('#app').hidden=true;$('#login').hidden=false;$('#login-form').reset();notify();};
 $('#app').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||editingCopy)return;if(b.hasAttribute('data-confirm-agent')){confirmAssistant();return;}if(b.dataset.tab){tab=b.dataset.tab;render();notify();if(b.id==='rsvp-cta'||b.id==='potluck-cta'||b.closest('#guest-notice')){root.scrollIntoView({behavior:'smooth',block:'start'});if(tab==='Musicians')root.querySelector('input[name=name]')?.focus({preventScroll:true});}}if(b.dataset.vote)mutate('vote',{songId:Number(b.dataset.vote),active:b.dataset.active==='true'});if(b.dataset.part)mutate('part',{songId:Number(b.dataset.part),instrument:b.dataset.instrument,active:false});if(b.dataset.foodRemove)mutate('remove-food',{id:Number(b.dataset.foodRemove)});if(b.dataset.remove)mutate('remove-gear',{id:Number(b.dataset.remove)});});
 root.addEventListener('submit',e=>{e.preventDefault();const f=e.target,b=formData(f),a=f.dataset.action;if(a==='assistant'){askAssistant(b.question);return;}if(a==='part')Object.assign(b,{songId:Number(f.dataset.song),active:true});mutate(a,b);});

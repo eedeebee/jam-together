@@ -13,8 +13,8 @@ test('mobile tabs wrap, and the invite shell has explicit release URLs',()=>{
  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
  const js=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  assert.match(css,/#tabs\{display:flex;flex-wrap:wrap;overflow:visible/);
- assert.match(html,/style\.css\?v=4/);
- assert.match(html,/app\.js\?v=4/);
+ assert.match(html,/style\.css\?v=5/);
+ assert.match(html,/app\.js\?v=5/);
  assert.match(js,/url\.searchParams\.set\('preview','3'\)/);
 });
 test('shared links survive messenger fragment removal and strip the access code after use',()=>{
@@ -22,4 +22,10 @@ test('shared links survive messenger fragment removal and strip the access code 
  assert.match(js,/inviteUrl\.searchParams\.get\('invite'\)/);
  assert.match(js,/url\.searchParams\.set\('invite',code\)/);
  assert.match(js,/inviteUrl\.searchParams\.delete\('invite'\)/);
+});
+
+test('people and RSVP is the first and default tab',()=>{
+ const js=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ assert.match(js,/const tabs=\['Musicians','Songs'/);
+ assert.match(js,/state=null,tab='Musicians'/);
 });
