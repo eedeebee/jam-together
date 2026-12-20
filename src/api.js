@@ -58,3 +58,16 @@ async function api(request,env){
  }return respond({ok:true});
 }
 export async function handleApi(request,env){try{return await api(request,env);}catch(e){if(!e.status)console.error(e);return respond({error:e.status?e.message:'Something went wrong. Please try again.'},e.status||500);}}
+
+
+// A host rename changes only the display name, never the guest identity or RSVP.
+export async function renameGuest(store,input){
+ try{
+  const guestId=input?.guestId;
+  if(typeof guestId!=='string'||!(/^[0-9a-f]{64}$/).test(guestId))throw fail('Invalid guest.');
+  const name=str(input.name,80,true),expected=str(input.expectedName,80,true);
+  const changed=await store.prepare('UPDATE guests SET name=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND name=? RETURNING id').bind(name,guestId,expected).first();
+  if(!changed)return {status:409,error:'That RSVP changed. Reopen the editor and try again.'};
+  return {status:200,ok:true};
+ }catch(e){if(!e.status)throw e;return {status:e.status,error:e.message};}
+}

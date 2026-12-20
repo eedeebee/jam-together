@@ -156,3 +156,8 @@ nav{display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;padding:4px 0 8px;scrol
 .profile-controls label{flex:1;min-width:140px}
 .profile-controls button{min-height:44px}
 @media(max-width:400px){.profile-controls label{flex-basis:100%}.profile-controls button{width:100%}}
+
+#guest-rename-dialog{width:min(92vw,480px);max-height:calc(100dvh - 24px);overflow:auto;border:2px solid #edab60;border-radius:16px;padding:24px;background:#fff8eb;color:#251b39}
+#guest-rename-dialog::backdrop{background:#21152caa}
+#guest-rename-dialog h2,#guest-rename-dialog p{margin:0}
+#guest-rename-status:not(:empty){color:#a33d2a}

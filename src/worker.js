@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { handleApi, respond } from './api.js';
+import { handleApi, respond, renameGuest } from './api.js';
 import { schema } from './schema.js';
 import { partyStore } from './party-store.js';
 import {runAssistant} from './assistant.js';
@@ -38,6 +38,7 @@ export class Party extends DurableObject {
   const row=this.ctx.storage.sql.exec('SELECT version,data FROM invitation_copy WHERE id=1').toArray()[0];
   return {version:row?.version??0,copy:JSON.parse(row?.data??'{}')};
  }
+ async renameGuest(input){return renameGuest(this.store,input);}
  async readFeedback(){return this.ctx.storage.sql.exec('SELECT id,body,category,created_at,reviewed_at FROM app_feedback ORDER BY id DESC LIMIT 500').toArray();}
  async reviewFeedback(id){return !!this.ctx.storage.sql.exec('UPDATE app_feedback SET reviewed_at=CURRENT_TIMESTAMP WHERE id=? RETURNING id',id).toArray()[0];}
  async readCopy(){const current=this.copyRecord();return {version:current.version,event:{...eventDetails(this.env),...current.copy}};}
@@ -66,12 +67,18 @@ export default {
    const asset=await env.ASSETS.fetch(request);
    const headers=new Headers(asset.headers);
    headers.set('Cache-Control','no-store, max-age=0');
-   headers.set('X-Jam-Release','8');
+   headers.set('X-Jam-Release','9');
    return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers});
   }
   if(!env.PARTY_CODE||request.headers.get('x-party-code')!==env.PARTY_CODE)return respond({error:'Enter the party access code.'},401);
   if(!['GET','POST'].includes(request.method))return respond({error:'Not found'},404);
   const stub=env.PARTIES.getByName(eventDetails(env).id);
+  if(path==='/api/host/rename-guest'&&request.method==='POST'){
+   const hostCode=env.COPY_ADMIN_CODE||env.GALLERY_ADMIN_CODE;if(!hostCode||request.headers.get('x-gallery-admin')!==hostCode)return respond({error:'Host code required.'},403);
+   const raw=await request.text();if(raw.length>2000)return respond({error:'Request too large'},413);
+   let input;try{input=JSON.parse(raw);}catch{return respond({error:'Invalid request.'},400);}
+   const result=await stub.renameGuest(input);return respond(result,result.status);
+  }
   if(path==='/api/host/feedback'){
    const hostCode=env.COPY_ADMIN_CODE||env.GALLERY_ADMIN_CODE;if(!hostCode||request.headers.get('x-gallery-admin')!==hostCode)return respond({error:'Host code required.'},403);
    if(request.method==='GET')return respond({feedback:await stub.readFeedback()});

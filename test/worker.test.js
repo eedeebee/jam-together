@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { handleApi } from '../src/api.js';
+import { handleApi, renameGuest } from '../src/api.js';
 import { schema } from '../src/schema.js';
 import { partyStore } from '../src/party-store.js';
 function fixture(ai){
@@ -9,7 +9,7 @@ function fixture(ai){
  const sql={exec(query,...params){const stmt=db.prepare(query);return {toArray:()=>stmt.all(...params)};}};
  const env={STORE:partyStore(sql),PARTY_CODE:'test-code',AI:ai};
  const token=crypto.randomUUID(),token2=crypto.randomUUID();
- const call=async(path,body,code='test-code',t=token)=>{const r=await handleApi(new Request('https://test/api/'+path,{method:body?'POST':'GET',headers:{'x-party-code':code,'x-guest-token':t},...(body?{body:JSON.stringify(body)}:{})}),env);return {status:r.status,data:await r.json()};};return {call,token,token2};
+ const call=async(path,body,code='test-code',t=token)=>{const r=await handleApi(new Request('https://test/api/'+path,{method:body?'POST':'GET',headers:{'x-party-code':code,'x-guest-token':t},...(body?{body:JSON.stringify(body)}:{})}),env);return {status:r.status,data:await r.json()};};return {call,token,token2,store:env.STORE};
 }
 test('private guest data, profile and song workflow',async()=>{const {call,token2}=fixture();assert.equal((await call('state',null,'wrong')).status,401);
  assert.equal((await call('song',{title:'Test'})).status,403);
@@ -107,4 +107,18 @@ test('one device can use separate identities and renaming preserves song partici
  assert.equal(state.guests.find(x=>x.name==='Ingrid').instruments,'');
  await call('part',{songId,instrument:'Vocals',active:true},'test-code',token2);
  assert.equal((await call('state')).data.parts.find(x=>x.instrument==='Vocals').guest_name,'Ingrid');
+});
+
+test('host rename preserves the RSVP, song attribution and player pills',async()=>{
+ const {call,store}=fixture();
+ await call('guest',{name:'Steve and Ingrid',rsvp:'yes',instruments:'Saxophone'});
+ await call('song',{title:'Blues'});
+ const before=(await call('state')).data;
+ await call('part',{songId:before.songs[0].id,instrument:'Saxophone',active:true});
+ const guestId=before.guests[0].id;
+ assert.equal((await renameGuest(store,{guestId,name:'Steve',expectedName:'Steve and Ingrid'})).status,200);
+ const after=(await call('state')).data;
+ assert.equal(after.guests[0].id,guestId);assert.equal(after.guests[0].rsvp,'yes');
+ assert.equal(after.songs[0].suggested_by,'Steve');assert.equal(after.parts[0].guest_name,'Steve');
+ assert.equal((await renameGuest(store,{guestId,name:'Other',expectedName:'Steve and Ingrid'})).status,409);
 });
