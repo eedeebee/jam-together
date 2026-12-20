@@ -13,8 +13,8 @@ test('mobile tabs wrap, and the invite shell has explicit release URLs',()=>{
  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
  const js=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  assert.match(css,/#tabs\{display:flex;flex-wrap:wrap;overflow:visible/);
- assert.match(html,/style\.css\?v=9/);
- assert.match(html,/app\.js\?v=9/);
+ assert.match(html,/style\.css\?v=10/);
+ assert.match(html,/app\.js\?v=10/);
  assert.match(js,/url\.searchParams\.set\('preview','3'\)/);
 });
 test('shared links survive messenger fragment removal and strip the access code after use',()=>{
@@ -28,4 +28,11 @@ test('people and RSVP is the first and default tab',()=>{
  const js=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  assert.match(js,/const tabs=\['Musicians','Songs'/);
  assert.match(js,/state=null,tab='Musicians'/);
+});
+
+test('home-screen links retain the invite code only on explicit opt-in',()=>{
+ const js=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ assert.match(js,/const homeLink=inviteUrl\.searchParams\.get\('home'\)==='1'/);
+ assert.match(js,/if\(homeLink\)inviteUrl\.searchParams\.set\('invite',invite\);else inviteUrl\.searchParams\.delete\('invite'\)/);
+ assert.match(js,/if\(homeMode\)writeStorage\('localStorage','jam.homeCode',code\)/);
 });

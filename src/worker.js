@@ -67,7 +67,7 @@ export default {
    const asset=await env.ASSETS.fetch(request);
    const headers=new Headers(asset.headers);
    headers.set('Cache-Control','no-store, max-age=0');
-   headers.set('X-Jam-Release','9');
+   headers.set('X-Jam-Release','10');
    return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers});
   }
   if(!env.PARTY_CODE||request.headers.get('x-party-code')!==env.PARTY_CODE)return respond({error:'Enter the party access code.'},401);
