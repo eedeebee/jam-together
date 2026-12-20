@@ -35,6 +35,12 @@ async function api(request,env){
  if(!await q('SELECT id FROM guests WHERE id=?',g).first())throw fail('Save your RSVP/profile first.',403);
  switch(pathname){
  case '/api/song':await q('INSERT INTO songs(title,artist,musical_key,link,note,guest_id) VALUES (?,?,?,?,?,?)',str(b.title,120,true),str(b.artist,120),str(b.key,30),url(b.link),str(b.note,300),g).run();break;
+ case '/api/edit-song':{
+  const songId=num(b.songId);
+  const edited=await q('UPDATE songs SET title=?,artist=?,musical_key=?,link=?,note=? WHERE id=? RETURNING id',str(b.title,120,true),str(b.artist,120),str(b.key,30),url(b.link),str(b.note,300),songId).first();
+  if(!edited)throw fail('That song is no longer on the list.',404);
+  break;
+ }
  case '/api/vote':{const s=num(b.songId);if(b.active===true)await q('INSERT OR IGNORE INTO votes(song_id,guest_id) VALUES (?,?)',s,g).run();else await q('DELETE FROM votes WHERE song_id=? AND guest_id=?',s,g).run();break;}
  case '/api/part':{const s=num(b.songId),instrument=str(b.instrument,60,true);if(b.active===true)await q('INSERT OR IGNORE INTO parts(song_id,guest_id,instrument) VALUES (?,?,?)',s,g,instrument).run();else await q('DELETE FROM parts WHERE song_id=? AND guest_id=? AND instrument=?',s,g,instrument).run();break;}
  case '/api/gear':await q('INSERT INTO gear(name,note,guest_id) VALUES (?,?,?)',str(b.name,100,true),str(b.note,300),g).run();break;

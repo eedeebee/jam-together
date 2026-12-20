@@ -54,3 +54,20 @@ test('JamBot handles structured answers with no write operation',async()=>{
  assert.match(result.data.answer,/music: Blues/);
  assert.equal(result.data.proposal,null);
 });
+
+test('registered guests can edit shared songs without losing votes or parts',async()=>{
+ const {call,token2}=fixture();
+ await call('guest',{name:'First guest',rsvp:'yes'});
+ await call('song',{title:'Original',key:'A'});
+ const original=(await call('state')).data.songs[0],songId=original.id;
+ await call('vote',{songId,active:true});await call('part',{songId,instrument:'Guitar',active:true});
+ const update={songId,title:'Corrected',artist:'The Band',key:'Bb',link:'https://example.com/chart',note:'Slow version'};
+ assert.equal((await call('edit-song',update,'test-code',token2)).status,403);
+ await call('guest',{name:'Second guest',rsvp:'maybe'},'test-code',token2);
+ assert.equal((await call('edit-song',{...update,link:'javascript:alert(1)'},'test-code',token2)).status,400);
+ assert.equal((await call('edit-song',{...update,songId:999},'test-code',token2)).status,404);
+ assert.equal((await call('edit-song',update,'test-code',token2)).status,200);
+ const state=(await call('state')).data,song=state.songs[0];
+ assert.equal(song.id,songId);assert.equal(song.guest_id,original.guest_id);assert.equal(song.title,'Corrected');assert.equal(song.artist,'The Band');assert.equal(song.musical_key,'Bb');assert.equal(song.link,update.link);assert.equal(song.note,update.note);
+ assert.equal(state.votes.length,1);assert.equal(state.parts.length,1);
+});

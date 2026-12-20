@@ -142,3 +142,11 @@ nav{display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;padding:4px 0 8px;scrol
 @keyframes record-spin{from{transform:rotate(-13deg)}to{transform:rotate(347deg)}}
 .theme-fillmore .record{animation:record-spin 24s linear infinite}
 @media(prefers-reduced-motion:reduce){.theme-fillmore .record{animation:none!important}}
+
+/* Shared set-list editing. */
+#song-edit-dialog{width:min(92vw,480px);max-height:calc(100dvh - 24px);overflow:auto;border:2px solid #edab60;border-radius:16px;padding:24px;background:#fff8eb;color:#251b39}
+#song-edit-dialog::backdrop{background:#21152caa}
+#song-edit-dialog h2,#song-edit-dialog p{margin:0}
+#song-edit-dialog input,#song-edit-dialog textarea{min-width:0;max-width:100%}
+#song-edit-status:not(:empty){color:#a33d2a}
+@media(max-width:650px){#song-edit-dialog{padding:20px}#song-edit-dialog .row>button{flex:1 1 auto}.song-actions{flex-wrap:wrap}}
