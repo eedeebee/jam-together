@@ -32,7 +32,13 @@ async function api(request,env){
   const name=str(b.name,80,true),instruments=str(b.instruments,160),note=str(b.note,300),rsvp=b.rsvp;if(!['yes','maybe','no'].includes(rsvp))throw fail('Choose an RSVP.');
   await q('INSERT INTO guests(id,name,instruments,rsvp,note) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,instruments=excluded.instruments,rsvp=excluded.rsvp,note=excluded.note,updated_at=CURRENT_TIMESTAMP',g,name,instruments,rsvp,note).run();return respond({ok:true});
  }
- if(!await q('SELECT id FROM guests WHERE id=?',g).first())throw fail('Save your RSVP/profile first.',403);
+ if(pathname==='/api/feedback'){
+  const body=str(b.body,1000,true),category=['bug','suggestion','general'].includes(b.category)?b.category:'general';
+  const result=await q("INSERT INTO app_feedback(guest_id,body,category) SELECT ?,?,? WHERE (SELECT COUNT(*) FROM app_feedback WHERE guest_id=? AND created_at>=datetime('now','-1 day'))<10 AND (SELECT COUNT(*) FROM app_feedback)<500 RETURNING id",g,body,category,g).first();
+  if(!result)throw fail('Feedback limit reached. Please try again later.',429);
+  return respond({ok:true,id:result.id});
+ }
+ if(pathname!=='/api/edit-song'&&!await q('SELECT id FROM guests WHERE id=?',g).first())throw fail('Save your RSVP/profile first.',403);
  switch(pathname){
  case '/api/song':await q('INSERT INTO songs(title,artist,musical_key,link,note,guest_id) VALUES (?,?,?,?,?,?)',str(b.title,120,true),str(b.artist,120),str(b.key,30),url(b.link),str(b.note,300),g).run();break;
  case '/api/edit-song':{

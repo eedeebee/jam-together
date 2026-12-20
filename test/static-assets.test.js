@@ -13,8 +13,8 @@ test('mobile tabs wrap, and the invite shell has explicit release URLs',()=>{
  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
  const js=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  assert.match(css,/#tabs\{display:flex;flex-wrap:wrap;overflow:visible/);
- assert.match(html,/style\.css\?v=6/);
- assert.match(html,/app\.js\?v=6/);
+ assert.match(html,/style\.css\?v=7/);
+ assert.match(html,/app\.js\?v=7/);
  assert.match(js,/url\.searchParams\.set\('preview','3'\)/);
 });
 test('shared links survive messenger fragment removal and strip the access code after use',()=>{

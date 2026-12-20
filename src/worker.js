@@ -38,6 +38,8 @@ export class Party extends DurableObject {
   const row=this.ctx.storage.sql.exec('SELECT version,data FROM invitation_copy WHERE id=1').toArray()[0];
   return {version:row?.version??0,copy:JSON.parse(row?.data??'{}')};
  }
+ async readFeedback(){return this.ctx.storage.sql.exec('SELECT id,body,category,created_at,reviewed_at FROM app_feedback ORDER BY id DESC LIMIT 500').toArray();}
+ async reviewFeedback(id){return !!this.ctx.storage.sql.exec('UPDATE app_feedback SET reviewed_at=CURRENT_TIMESTAMP WHERE id=? RETURNING id',id).toArray()[0];}
  async readCopy(){const current=this.copyRecord();return {version:current.version,event:{...eventDetails(this.env),...current.copy}};}
  async saveCopy(input){
   let copy;try{copy=validateCopy(input?.copy);}catch(e){return {status:400,error:e.message};}
@@ -64,12 +66,19 @@ export default {
    const asset=await env.ASSETS.fetch(request);
    const headers=new Headers(asset.headers);
    headers.set('Cache-Control','no-store, max-age=0');
-   headers.set('X-Jam-Release','6');
+   headers.set('X-Jam-Release','7');
    return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers});
   }
   if(!env.PARTY_CODE||request.headers.get('x-party-code')!==env.PARTY_CODE)return respond({error:'Enter the party access code.'},401);
   if(!['GET','POST'].includes(request.method))return respond({error:'Not found'},404);
   const stub=env.PARTIES.getByName(eventDetails(env).id);
+  if(path==='/api/host/feedback'){
+   const hostCode=env.COPY_ADMIN_CODE||env.GALLERY_ADMIN_CODE;if(!hostCode||request.headers.get('x-gallery-admin')!==hostCode)return respond({error:'Host code required.'},403);
+   if(request.method==='GET')return respond({feedback:await stub.readFeedback()});
+   let input;try{input=await request.json();}catch{return respond({error:'Invalid request.'},400);}
+   if(!Number.isSafeInteger(input?.id)||input.id<1)return respond({error:'Invalid feedback ID.'},400);
+   return respond({ok:await stub.reviewFeedback(input.id)});
+  }
   if(path==='/api/host/copy'){
    const hostCode=env.COPY_ADMIN_CODE||env.GALLERY_ADMIN_CODE;if(!hostCode||request.headers.get('x-gallery-admin')!==hostCode)return respond({error:'Host code required.'},403);
    if(request.method==='GET')return respond(await stub.readCopy());
