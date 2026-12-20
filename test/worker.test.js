@@ -89,3 +89,22 @@ test('JamBot can propose private feedback, but confirmation is required',async()
  assert.deepEqual(response.data.proposal,{action:'feedback',data:{body:'Song editing redirects to RSVP',category:'bug'}});
  assert.equal((await call('feedback',response.data.proposal.data)).status,200);
 });
+
+test('one device can use separate identities and renaming preserves song participation',async()=>{
+ const {call,token2}=fixture();
+ await call('guest',{name:'Steve and Ingrid',rsvp:'yes',instruments:'Saxophone'});
+ await call('song',{title:'Blues'});
+ let state=(await call('state')).data;
+ const songId=state.songs[0].id,originalId=state.guests[0].id;
+ await call('part',{songId,instrument:'Saxophone',active:true});
+ await call('guest',{name:'Steve',rsvp:'yes',instruments:'Saxophone'});
+ await call('guest',{name:'Ingrid',rsvp:'yes'},'test-code',token2);
+ state=(await call('state')).data;
+ assert.equal(state.guests.length,2);
+ assert.equal(state.guests.find(x=>x.id===originalId).name,'Steve');
+ assert.equal(state.songs[0].suggested_by,'Steve');
+ assert.equal(state.parts[0].guest_name,'Steve');
+ assert.equal(state.guests.find(x=>x.name==='Ingrid').instruments,'');
+ await call('part',{songId,instrument:'Vocals',active:true},'test-code',token2);
+ assert.equal((await call('state')).data.parts.find(x=>x.instrument==='Vocals').guest_name,'Ingrid');
+});
